@@ -1,5 +1,5 @@
-import { api, element, formatDeadline, partRow } from "/static/common.js";
-
+import { api, element, formatDeadline, partRow } from "./common.js";
+  
 const list = document.getElementById("requests");
 const message = document.getElementById("message");
 

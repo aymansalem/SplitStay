@@ -1,4 +1,4 @@
-import { api, element, formatDeadline, partRow } from "/static/common.js";
+import { api, element, formatDeadline, partRow } from "./common.js";
 
 const byId = (id) => document.getElementById(id);
 const searchForm = byId("search");

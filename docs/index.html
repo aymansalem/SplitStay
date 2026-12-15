@@ -1,46 +1,46 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SplitStay</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-  <div class="banner">Test mode: sample rooms and prices. No emails are sent and no payment is taken.</div>
-  <main>
-    <h1>Find your stay</h1>
-    <p class="muted">If one room is not free for every night, we look for a simple two-part stay.</p>
-    <form id="search" class="card">
-      <div class="grid">
-        <label>Hotel<select id="hotel" required></select></label>
-        <label>Check in<input id="check-in" type="date" required></label>
-        <label>Check out<input id="check-out" type="date" required></label>
-        <label>Guests<input id="guests" type="number" min="1" max="20" value="2" required></label>
-        <button>Search</button>
-      </div>
-      <div class="examples">
-        <span class="muted">Try:</span>
-        <button type="button" class="secondary" data-hotel="201" data-in="2027-01-01" data-out="2027-01-12">Move room, same hotel</button>
-        <button type="button" class="secondary" data-hotel="101" data-in="2027-01-10" data-out="2027-01-15">Move to nearby hotel</button>
-      </div>
-    </form>
-    <p id="message" role="status"></p>
-    <section id="results"></section>
-    <form id="request" class="card" hidden>
-      <h2>Request this stay</h2>
-      <div id="summary"></div>
-      <div class="grid">
-        <label>Your name<input id="name" minlength="2" maxlength="80" autocomplete="name" required></label>
-        <label>Email<input id="email" type="email" maxlength="120" autocomplete="email" required></label>
-      </div>
-      <p id="move-line"><label><input id="move" type="checkbox">I accept changing room during my stay</label></p>
-      <p class="muted">No charge now. You pay only after the hotel accepts.</p>
-      <p id="request-error" class="error" role="alert"></p>
-      <button>Send request</button>
-    </form>
-    <p><a href="/staff">Hotel staff page</a></p>
-  </main>
-  <script type="module" src="/static/guest.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SplitStay</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <div class="banner">Test mode: sample rooms and prices. No emails are sent and no payment is taken.</div>
+    <main>
+      <h1>Find your stay</h1>
+      <p class="muted">If one room is not free for every night, we look for a simple two-part stay.</p>
+      <form id="search" class="card">
+        <div class="grid">
+          <label>Hotel<select id="hotel" required></select></label>
+          <label>Check in<input id="check-in" type="date" required></label>
+          <label>Check out<input id="check-out" type="date" required></label>
+          <label>Guests<input id="guests" type="number" min="1" max="20" value="2" required></label>
+          <button>Search</button>
+        </div>
+        <div class="examples">
+          <span class="muted">Try:</span>
+          <button type="button" class="secondary" data-hotel="201" data-in="2027-01-01" data-out="2027-01-12">Move room, same hotel</button>
+          <button type="button" class="secondary" data-hotel="101" data-in="2027-01-10" data-out="2027-01-15">Move to nearby hotel</button>
+        </div>
+      </form>
+      <p id="message" role="status"></p>
+      <section id="results"></section>
+      <form id="request" class="card" hidden>
+        <h2>Request this stay</h2>
+        <div id="summary"></div>
+        <div class="grid">
+          <label>Your name<input id="name" minlength="2" maxlength="80" autocomplete="name" required></label>
+          <label>Email<input id="email" type="email" maxlength="120" autocomplete="email" required></label>
+        </div>
+        <p id="move-line"><label><input id="move" type="checkbox">I accept changing room during my stay</label></p>
+        <p class="muted">No charge now. You pay only after the hotel accepts.</p>
+        <p id="request-error" class="error" role="alert"></p>
+        <button>Send request</button>
+      </form>
+      <p><a href="./staff.html">Hotel staff page</a></p>
+    </main>
+    <script type="module" src="./guest.js"></script>
+  </body>
 </html>

@@ -2,19 +2,40 @@ import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import availability, stays
 
 STATIC = Path(__file__).parent / "static"
-# Some Windows registries report .js as plain text, which stops browsers running it.
+
 mimetypes.add_type("text/javascript", ".js")
 
-app = FastAPI(title="SplitStay API", version="0.2.0")
+app = FastAPI(
+    title="SplitStay API",
+    version="0.2.0",
+)
+
+# Allow the GitHub Pages frontend to access the API.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://aymansalem.github.io",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(availability.router)
 app.include_router(stays.router)
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+app.mount(
+    "/static",
+    StaticFiles(directory=STATIC),
+    name="static",
+)
 
 
 @app.get("/", include_in_schema=False)
