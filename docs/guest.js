@@ -1,4 +1,13 @@
-import { api, element, formatDeadline, partRow } from "./common.js";
+import {
+  element,
+  formatDeadline,
+  partRow
+} from "./common.js";
+
+import {
+  searchStay,
+  createDemoRequest
+} from "./demo.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -13,60 +22,67 @@ const headings = {
   nearby_hotel: "Two hotels, one move",
 };
 
-// =====================================
-// LOCAL DEMO HOTEL DATA
-// No database or FastAPI required.
-// =====================================
+// ==========================================
+// DEMO HOTELS
+// ==========================================
 
 const hotels = [
-  { id: 101, name: "Hotel 101 (Demo)" },
-  { id: 201, name: "Hotel 201 (Demo)" },
+  { id: 101, name: "Hotel 101" },
+  { id: 201, name: "Hotel 201" },
 ];
 
 function loadHotels() {
-  const hotelSelect = byId("hotel");
 
-  hotelSelect.replaceChildren(
+  const select = byId("hotel");
+
+  select.replaceChildren(
     new Option("Select a hotel", ""),
     ...hotels.map(
-      (hotel) => new Option(hotel.name, hotel.id)
+      hotel => new Option(hotel.name, hotel.id)
     )
   );
 
-  hotelSelect.value = "201";
+  select.value = "201";
 }
 
-// =====================================
+// ==========================================
 // RESET
-// =====================================
+// ==========================================
 
 function reset() {
+
   results.replaceChildren();
+
   requestForm.hidden = true;
+
   message.textContent = "";
+
   message.className = "";
 }
 
-// =====================================
-// CHOOSE A STAY
-// =====================================
+// ==========================================
+// SELECT A STAY
+// ==========================================
 
 let search;
 let chosen;
 
 function choose(option) {
+
   chosen = option;
 
   byId("summary").replaceChildren(
-    ...option.parts.map((part, index) =>
-      partRow(part, index + 1)
+    ...option.parts.map(
+      (part, index) => partRow(part, index + 1)
     )
   );
 
   const moves = option.parts.length > 1;
 
   byId("move-line").hidden = !moves;
+
   byId("move").required = moves;
+
   byId("move").checked = false;
 
   byId("request-error").textContent = "";
@@ -74,15 +90,16 @@ function choose(option) {
   requestForm.hidden = false;
 
   requestForm.scrollIntoView({
-    behavior: "smooth",
+    behavior: "smooth"
   });
 }
 
-// =====================================
-// DISPLAY SEARCH RESULTS
-// =====================================
+// ==========================================
+// DISPLAY OPTIONS
+// ==========================================
 
 function optionCard(option) {
+
   const card = element("article", "", "card");
 
   card.append(
@@ -90,8 +107,8 @@ function optionCard(option) {
   );
 
   card.append(
-    ...option.parts.map((part, index) =>
-      partRow(part, index + 1)
+    ...option.parts.map(
+      (part, index) => partRow(part, index + 1)
     )
   );
 
@@ -115,44 +132,53 @@ function optionCard(option) {
   return card;
 }
 
-// =====================================
+// ==========================================
 // SEARCH
-// =====================================
+// ==========================================
 
-searchForm.addEventListener("submit", async (event) => {
+searchForm.addEventListener("submit", (event) => {
+
   event.preventDefault();
 
   reset();
 
   search = {
     hotel_id: Number(byId("hotel").value),
+
     check_in: byId("check-in").value,
+
     check_out: byId("check-out").value,
-    guests: Number(byId("guests").value),
+
+    guests: Number(byId("guests").value)
   };
 
   try {
-    const options = await api("/stays/search", search);
 
-    message.textContent = options.length
-      ? "Stay options found."
-      : "Nothing fits these dates. Try other dates.";
+    const options = searchStay(search);
+
+    message.textContent =
+      "Demo availability: " +
+      options.length +
+      " stay combinations found.";
 
     results.replaceChildren(
       ...options.map(optionCard)
     );
 
   } catch (error) {
+
     message.textContent = error.message;
+
     message.className = "error";
   }
 });
 
-// =====================================
-// BOOKING REQUEST
-// =====================================
+// ==========================================
+// DEMO BOOKING REQUEST
+// ==========================================
 
-requestForm.addEventListener("submit", async (event) => {
+requestForm.addEventListener("submit", (event) => {
+
   event.preventDefault();
 
   const button = requestForm.querySelector("button");
@@ -160,35 +186,55 @@ requestForm.addEventListener("submit", async (event) => {
   button.disabled = true;
 
   try {
-    const request = await api("/requests", {
+
+    if (!chosen) {
+      throw new Error("Please choose a stay first.");
+    }
+
+    const request = createDemoRequest({
+
       search,
+
       parts: chosen.parts,
+
       guest_name: byId("name").value.trim(),
+
       guest_email: byId("email").value.trim(),
-      accepts_move: byId("move").checked,
+
+      accepts_move: byId("move").checked
+
     });
 
-    reset();
+    requestForm.hidden = true;
+
     requestForm.reset();
 
     message.textContent =
-      `Request ${request.reference} received.`;
+      `${request.message} Reference: ${request.reference}. Total: USD ${request.total_usd}.`;
 
     message.className = "card";
 
+    results.replaceChildren();
+
+    message.scrollIntoView({
+      behavior: "smooth"
+    });
+
   } catch (error) {
+
     byId("request-error").textContent = error.message;
 
   } finally {
+
     button.disabled = false;
   }
 });
 
-// =====================================
-// DEMO BUTTONS
-// =====================================
+// ==========================================
+// EXAMPLE SEARCH BUTTONS
+// ==========================================
 
-document.querySelectorAll("[data-hotel]").forEach((button) => {
+document.querySelectorAll("[data-hotel]").forEach(button => {
 
   button.addEventListener("click", () => {
 
@@ -206,14 +252,14 @@ document.querySelectorAll("[data-hotel]").forEach((button) => {
 
 });
 
-// =====================================
-// RESET WHEN INPUTS CHANGE
-// =====================================
+// ==========================================
+// RESET WHEN SEARCH CHANGES
+// ==========================================
 
 searchForm.addEventListener("input", reset);
 
-// =====================================
+// ==========================================
 // INITIALIZE
-// =====================================
+// ==========================================
 
 loadHotels();
