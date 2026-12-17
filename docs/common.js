@@ -1,6 +1,5 @@
 // SplitStay API configuration
-// Add your Render backend URL here after the backend is deployed.
-const API_BASE_URL = "";
+const API_BASE_URL = "https://splitstay-production.up.railway.app";
 
 export function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -46,29 +45,22 @@ export function partRow(part, number) {
   return row;
 }
 
+// API communication
 export async function api(path, body) {
-  if (!API_BASE_URL) {
-    throw new Error(
-      "SplitStay booking server is not connected yet. Please try again later.",
-    );
-  }
+  const options = {
+    method: body !== undefined ? "POST" : "GET",
+    headers: {},
+  };
 
-  const options = body
-    ? {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      }
-    : {
-        method: "GET",
-      };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
 
   let response;
 
   try {
-    response = await fetch(`${API_BASE_URL}/api/v1${path}`, options);
+    response = await fetch(`${API_BASE_URL}${path}`, options);
   } catch {
     throw new Error(
       "Unable to connect to the SplitStay booking server. Please try again.",
@@ -87,7 +79,7 @@ export async function api(path, body) {
     throw new Error(
       typeof data.detail === "string"
         ? data.detail
-        : "Please check the details you entered.",
+        : "The server could not complete your request.",
     );
   }
 

@@ -1,4 +1,4 @@
-import { element, partRow } from "./common.js";
+import { element, partRow, api } from "./common.js";
 import { searchStay, createDemoRequest } from "./demo.js";
 
 const byId = (id) => document.getElementById(id);
@@ -8,36 +8,65 @@ const requestForm = byId("request");
 const results = byId("results");
 const message = byId("message");
 
-const hotels = [
-  { id: 101, name: "Hotel 101 (Demo)" },
-  { id: 201, name: "Hotel 201 (Demo)" },
-];
+let hotels = [];
+let search = null;
+let chosen = null;
 
 const headings = {
   full: "One room for your whole stay",
   same_hotel: "Same hotel, one room move",
   nearby_hotel: "Two hotels, one move",
 };
+
 const ROOM_IMAGES = {
   "Standard Room": "./images/rooms/standard-room.jpg",
   "Double Room": "./images/rooms/double-room.jpg",
   "Deluxe Room": "./images/rooms/deluxe-room.jpg",
   "Sea View Room": "./images/rooms/sea-view-room.jpg",
-};  
-let search = null;
-let chosen = null;
+};
 
-function loadHotels() {
+async function loadHotels() {
   const select = byId("hotel");
 
-  select.replaceChildren(
-    new Option("Select a hotel", ""),
-    ...hotels.map(
-      (hotel) => new Option(hotel.name, hotel.id)
-    )
-  );
+  select.disabled = true;
+  select.replaceChildren(new Option("Loading hotels...", ""));
 
-  select.value = "201";
+  try {
+    const data = await api("/hotels");
+
+    if (!Array.isArray(data.hotels) || data.hotels.length === 0) {
+      throw new Error("No hotels are currently available.");
+    }
+
+    hotels = data.hotels;
+
+    select.replaceChildren(
+      new Option("Select a hotel", ""),
+      ...hotels.map(
+        (hotel) => new Option(hotel.name, hotel.id)
+      )
+    );
+
+    // Preserve the previous default hotel if it exists.
+    select.value = hotels.some((hotel) => hotel.id === 201)
+      ? "201"
+      : String(hotels[0].id);
+
+    select.disabled = false;
+
+    message.textContent = "";
+    message.className = "";
+
+  } catch (error) {
+    select.replaceChildren(
+      new Option("Hotels unavailable", "")
+    );
+
+    message.textContent =
+      `Could not load hotels: ${error.message}`;
+
+    message.className = "error";
+  }
 }
 
 function reset() {
@@ -47,6 +76,7 @@ function reset() {
   message.className = "";
   chosen = null;
 }
+
 function roomImage(part) {
   const wrapper = element("div", "", "room-image-wrap");
   const image = document.createElement("img");
@@ -69,6 +99,7 @@ function roomImage(part) {
 
   return wrapper;
 }
+
 function choose(option) {
   chosen = option;
 
@@ -121,11 +152,17 @@ function optionCard(option) {
   return card;
 }
 
-// SEARCH
+// SEARCH — availability remains in demo mode
 searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
 
   reset();
+
+  if (!byId("hotel").value) {
+    message.textContent = "Please select a hotel.";
+    message.className = "error";
+    return;
+  }
 
   search = {
     hotel_id: Number(byId("hotel").value),
@@ -143,6 +180,7 @@ searchForm.addEventListener("submit", (event) => {
     results.replaceChildren(
       ...options.map(optionCard)
     );
+
   } catch (error) {
     message.textContent = error.message;
     message.className = "error";
