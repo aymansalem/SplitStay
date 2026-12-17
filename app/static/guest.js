@@ -13,8 +13,10 @@ const headings = {
   nearby_hotel: "Two hotels, one move",
 };
 
-// DEMO HOTELS
-// These will eventually come from Supabase.
+// =====================================
+// LOCAL DEMO HOTEL DATA
+// No database or FastAPI required.
+// =====================================
 
 const hotels = [
   { id: 101, name: "Hotel 101 (Demo)" },
@@ -34,7 +36,10 @@ function loadHotels() {
   hotelSelect.value = "201";
 }
 
-// Reset results
+// =====================================
+// RESET
+// =====================================
+
 function reset() {
   results.replaceChildren();
   requestForm.hidden = true;
@@ -42,10 +47,13 @@ function reset() {
   message.className = "";
 }
 
+// =====================================
+// CHOOSE A STAY
+// =====================================
+
 let search;
 let chosen;
 
-// Select a stay
 function choose(option) {
   chosen = option;
 
@@ -70,7 +78,10 @@ function choose(option) {
   });
 }
 
-// Display search results
+// =====================================
+// DISPLAY SEARCH RESULTS
+// =====================================
+
 function optionCard(option) {
   const card = element("article", "", "card");
 
@@ -104,7 +115,10 @@ function optionCard(option) {
   return card;
 }
 
-// Search stays
+// =====================================
+// SEARCH
+// =====================================
+
 searchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -134,7 +148,10 @@ searchForm.addEventListener("submit", async (event) => {
   }
 });
 
-// Booking request
+// =====================================
+// BOOKING REQUEST
+// =====================================
+
 requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -167,7 +184,10 @@ requestForm.addEventListener("submit", async (event) => {
   }
 });
 
-// Demo buttons
+// =====================================
+// DEMO BUTTONS
+// =====================================
+
 document.querySelectorAll("[data-hotel]").forEach((button) => {
 
   button.addEventListener("click", () => {
@@ -186,8 +206,14 @@ document.querySelectorAll("[data-hotel]").forEach((button) => {
 
 });
 
-// Reset results when search inputs change
+// =====================================
+// RESET WHEN INPUTS CHANGE
+// =====================================
+
 searchForm.addEventListener("input", reset);
 
-// INITIALIZE FRONTEND
+// =====================================
+// INITIALIZE
+// =====================================
+
 loadHotels();
