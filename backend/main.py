@@ -5,11 +5,17 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client, Client
 
+
+# Logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+# Application
 app = FastAPI(title="SplitStay API")
 
+
+# Frontend access
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -21,6 +27,7 @@ app.add_middleware(
 )
 
 
+# Supabase connection
 def get_supabase() -> Client:
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_SECRET_KEY")
@@ -34,6 +41,7 @@ def get_supabase() -> Client:
     return create_client(url, key)
 
 
+# Root endpoint
 @app.get("/")
 def home():
     return {
@@ -41,6 +49,7 @@ def home():
     }
 
 
+# Health check
 @app.get("/health")
 def health():
     return {
@@ -49,6 +58,7 @@ def health():
     }
 
 
+# Retrieve active hotels
 @app.get("/hotels")
 def get_hotels():
     try:
@@ -56,7 +66,9 @@ def get_hotels():
 
         result = (
             supabase.table("hotels")
-            .select("id, name, location, description, image_url")
+            .select(
+                "id, name, location, description, image_url"
+            )
             .eq("active", True)
             .execute()
         )
