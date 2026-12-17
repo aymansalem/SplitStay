@@ -1,0 +1,72 @@
+import os
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from supabase import create_client, Client
+
+app = FastAPI(title="SplitStay API")
+
+# Allow the GitHub Pages frontend to communicate with the backend.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://aymansalem.github.io"
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+def get_supabase() -> Client:
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SECRET_KEY")
+
+    if not url or not key:
+        raise HTTPException(
+            status_code=503,
+            detail="Supabase connection is not configured."
+        )
+
+    return create_client(url, key)
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "SplitStay API is running."
+    }
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy",
+        "service": "SplitStay API"
+    }
+
+
+@app.get("/hotels")
+def get_hotels():
+    try:
+        supabase = get_supabase()
+
+        result = (
+            supabase.table("hotels")
+            .select("id, name, location, description, image_url")
+            .eq("active", True)
+            .execute()
+        )
+
+        return {
+            "hotels": result.data
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not retrieve hotels."
+        ) from error
