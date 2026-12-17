@@ -1,12 +1,15 @@
 import os
+import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client, Client
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 app = FastAPI(title="SplitStay API")
 
-# Allow the GitHub Pages frontend to communicate with the backend.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -66,6 +69,8 @@ def get_hotels():
         raise
 
     except Exception as error:
+        logger.exception("Supabase hotels query failed")
+
         raise HTTPException(
             status_code=500,
             detail="Could not retrieve hotels."
