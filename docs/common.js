@@ -1,5 +1,11 @@
 // SplitStay API configuration
-const API_BASE_URL = "https://splitstay-production.up.railway.app";
+
+const API_BASE_URL =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8000"
+    : "https://splitstay-production.up.railway.app";
+
 
 export function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -7,6 +13,7 @@ export function element(tag, text = "", className = "") {
   node.className = className;
   return node;
 }
+
 
 export function formatDate(value) {
   return new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", {
@@ -17,6 +24,7 @@ export function formatDate(value) {
   });
 }
 
+
 export function formatDeadline(value) {
   return new Date(value).toLocaleString("en-GB", {
     timeZone: "Africa/Dar_es_Salaam",
@@ -26,6 +34,7 @@ export function formatDeadline(value) {
     minute: "2-digit",
   });
 }
+
 
 export function partRow(part, number) {
   const row = element("div", "", "part");
@@ -44,6 +53,7 @@ export function partRow(part, number) {
 
   return row;
 }
+
 
 // API communication
 export async function api(path, body) {

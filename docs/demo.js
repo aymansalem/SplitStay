@@ -1,12 +1,8 @@
 // ==========================================
 // SPLITSTAY - DEMO AVAILABILITY ENGINE
-// Local simulated data. No backend required.
+// Live hotel and room-type names.
+// Simulated availability and pricing.
 // ==========================================
-
-const HOTEL_NAMES = {
-  101: "Hotel 101",
-  201: "Hotel 201",
-};
 
 function addDays(dateString, days) {
   const date = new Date(`${dateString}T12:00:00`);
@@ -50,20 +46,37 @@ function makeOption(kind, parts) {
   };
 }
 
+function findRoom(rooms, name, hotelName) {
+  const room = rooms.find((item) => item.name === name);
+
+  if (!room) {
+    throw new Error(
+      `${name} is not configured for ${hotelName}.`
+    );
+  }
+
+  return room.name;
+}
+
 // ==========================================
 // SEARCH AVAILABILITY
 // ==========================================
 
-export function searchStay(search) {
-
+export function searchStay(search, hotels, roomTypesByHotel) {
   const { hotel_id, check_in, check_out, guests } = search;
 
-  if (!HOTEL_NAMES[hotel_id]) {
+  const hotel = hotels.find(
+    (item) => Number(item.id) === Number(hotel_id)
+  );
+
+  if (!hotel) {
     throw new Error("Please select a valid hotel.");
   }
 
   if (!check_in || !check_out) {
-    throw new Error("Please select your check-in and check-out dates.");
+    throw new Error(
+      "Please select your check-in and check-out dates."
+    );
   }
 
   const nights = nightsBetween(check_in, check_out);
@@ -76,10 +89,27 @@ export function searchStay(search) {
     throw new Error("Please enter a valid number of guests.");
   }
 
-  const hotel = HOTEL_NAMES[hotel_id];
+  const rooms = roomTypesByHotel[hotel_id] || [];
+
+  if (rooms.length === 0) {
+    throw new Error(
+      `No room types are configured for ${hotel.name}.`
+    );
+  }
+
+  const standardRoom = findRoom(
+    rooms,
+    "Standard Room",
+    hotel.name
+  );
+
+  const deluxeRoom = findRoom(
+    rooms,
+    "Deluxe Room",
+    hotel.name
+  );
 
   const middleNights = Math.floor(nights / 2);
-
   const middleDate = addDays(check_in, middleNights);
 
   const options = [];
@@ -89,8 +119,8 @@ export function searchStay(search) {
   options.push(
     makeOption("full", [
       makePart(
-        hotel,
-        "Standard Room",
+        hotel.name,
+        standardRoom,
         check_in,
         check_out,
         85
@@ -98,21 +128,21 @@ export function searchStay(search) {
     ])
   );
 
-  // OPTION 2: ROOM RELOCATION WITHIN SAME HOTEL
+  // OPTION 2: ROOM RELOCATION WITHIN THE SAME HOTEL
 
   options.push(
     makeOption("same_hotel", [
       makePart(
-        hotel,
-        "Standard Room",
+        hotel.name,
+        standardRoom,
         check_in,
         middleDate,
         75
       ),
 
       makePart(
-        hotel,
-        "Deluxe Room",
+        hotel.name,
+        deluxeRoom,
         middleDate,
         check_out,
         105
@@ -122,30 +152,40 @@ export function searchStay(search) {
 
   // OPTION 3: RELOCATION TO ANOTHER HOTEL
 
-  const alternativeHotel =
-    hotel_id === 101
-      ? "Hotel 201"
-      : "Coastal View Hotel";
-
-  options.push(
-    makeOption("nearby_hotel", [
-      makePart(
-        hotel,
-        "Standard Room",
-        check_in,
-        middleDate,
-        75
-      ),
-
-      makePart(
-        alternativeHotel,
-        "Sea View Room",
-        middleDate,
-        check_out,
-        115
-      ),
-    ])
+  const alternativeHotel = hotels.find(
+    (item) => Number(item.id) !== Number(hotel_id)
   );
+
+  if (alternativeHotel) {
+    const alternativeRooms =
+      roomTypesByHotel[alternativeHotel.id] || [];
+
+    const seaViewRoom = findRoom(
+      alternativeRooms,
+      "Sea View Room",
+      alternativeHotel.name
+    );
+
+    options.push(
+      makeOption("nearby_hotel", [
+        makePart(
+          hotel.name,
+          standardRoom,
+          check_in,
+          middleDate,
+          75
+        ),
+
+        makePart(
+          alternativeHotel.name,
+          seaViewRoom,
+          middleDate,
+          check_out,
+          115
+        ),
+      ])
+    );
+  }
 
   return options;
 }
@@ -155,7 +195,6 @@ export function searchStay(search) {
 // ==========================================
 
 export function createDemoRequest(data) {
-
   if (!data.guest_name || !data.guest_email) {
     throw new Error("Please enter your name and email.");
   }
