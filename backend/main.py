@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, EmailStr
 
-from backend.qloapps import (
+from qloapps import (
     search_availability,
     get_qloapps_room_types,
 )
