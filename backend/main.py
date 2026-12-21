@@ -1,4 +1,4 @@
-
+﻿
 import os
 import logging
 import secrets
@@ -1199,11 +1199,24 @@ def search_stays(
     max_segments: int = Query(7, ge=1, le=14),
     max_options: int = Query(100, ge=1, le=500),
 ):
-    from backend.availability_engine import (
-        normalize_availability,
-        build_nightly_candidates,
-        find_stay_combinations,
-    )
+    try:
+        from backend.availability_engine import (
+            normalize_availability,
+            build_nightly_candidates,
+            find_stay_combinations,
+        )
+    except ImportError:
+        from availability_engine import (
+            normalize_availability,
+            build_nightly_candidates,
+            find_stay_combinations,
+        )
+    except ImportError:
+        from availability_engine import (
+            normalize_availability,
+            build_nightly_candidates,
+            find_stay_combinations,
+        )
 
     if check_out <= check_in:
         raise HTTPException(
@@ -1361,3 +1374,4 @@ def search_stays(
             status_code=502,
             detail="Could not complete the live availability search."
         ) from error
+
