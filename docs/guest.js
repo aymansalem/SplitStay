@@ -1,5 +1,4 @@
-import { element, partRow, api } from "./common.js";
-import { searchStay } from "./demo.js";
+﻿import { element, api } from "./common.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -9,14 +8,13 @@ const results = byId("results");
 const message = byId("message");
 
 let hotels = [];
-let roomTypesByHotel = {};
 let search = null;
 let chosen = null;
 
 const headings = {
   full: "One room for your whole stay",
-  same_hotel: "Same hotel, one room move",
-  nearby_hotel: "Two hotels, one move",
+  same_hotel: "Combined stay — same hotel",
+  cross_hotel: "Combined stay — multiple hotels",
 };
 
 const ROOM_IMAGES = {
@@ -24,6 +22,12 @@ const ROOM_IMAGES = {
   "Double Room": "./images/rooms/double-room.jpg",
   "Deluxe Room": "./images/rooms/deluxe-room.jpg",
   "Sea View Room": "./images/rooms/sea-view-room.jpg",
+  "General Rooms": "./images/rooms/room-placeholder.jpg",
+  "Delux Rooms": "./images/rooms/room-placeholder.jpg",
+  "Luxury Rooms": "./images/rooms/room-placeholder.jpg",
+  "Family Room": "./images/rooms/room-placeholder.jpg",
+  "Family Duplex Room": "./images/rooms/room-placeholder.jpg",
+  "Superior Room": "./images/rooms/room-placeholder.jpg",
 };
 
 
@@ -52,18 +56,10 @@ async function loadHotels() {
       )
     );
 
-    select.value = hotels.some(
-      (hotel) => Number(hotel.id) === 201
-    )
-      ? "201"
-      : String(hotels[0].id);
-
+    select.value = String(hotels[0].id);
     select.disabled = false;
 
     message.textContent = "";
-    message.className = "";
-
-    await loadRoomTypes(select.value);
 
   } catch (error) {
     select.replaceChildren(
@@ -78,41 +74,112 @@ async function loadHotels() {
 }
 
 
-// LOAD ROOM TYPES
-async function loadRoomTypes(hotelId) {
-  if (!hotelId) return;
+// RESET RESULTS
+function reset() {
+  results.replaceChildren();
 
-  if (roomTypesByHotel[hotelId]) return;
+  requestForm.hidden = true;
 
-  try {
-    const data = await api(
-      `/room-types?hotel_id=${encodeURIComponent(hotelId)}`
-    );
+  message.textContent = "";
+  message.className = "muted";
 
-    if (
-      !Array.isArray(data.room_types) ||
-      data.room_types.length === 0
-    ) {
-      throw new Error("No room types are available.");
-    }
-
-    roomTypesByHotel[hotelId] = data.room_types;
-
-  } catch (error) {
-    throw new Error(
-      `Could not load room types: ${error.message}`
-    );
-  }
+  chosen = null;
 }
 
 
-// RESET
-function reset() {
-  results.replaceChildren();
-  requestForm.hidden = true;
-  message.textContent = "";
-  message.className = "";
-  chosen = null;
+// DATE FORMATTING
+function formatDate(value) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString(
+    "en-GB",
+    {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }
+  );
+}
+
+
+// PRICE FORMATTING
+function formatPrice(value, currency) {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) {
+    return `${currency} ${value}`;
+  }
+
+  return `${currency} ${amount.toFixed(2)}`;
+}
+
+
+// NORMALIZE API RESULT
+function normalizeOption(option) {
+  if (!Array.isArray(option.segments) || option.segments.length === 0) {
+    throw new Error("The server returned an invalid stay itinerary.");
+  }
+
+  const parts = option.segments.map((segment) => ({
+    hotel_id: Number(segment.hotel_id),
+    room_type_id: Number(segment.room_type_id),
+    hotel: segment.hotel_name,
+    room_type: segment.room_type_name,
+    check_in: segment.check_in,
+    check_out: segment.check_out,
+    nights: Number(segment.nights),
+    price: segment.price,
+  }));
+
+  let kind = option.combination_type;
+
+  if (parts.length === 1) {
+    kind = "full";
+  }
+
+  return {
+    kind,
+    parts,
+    total_price: option.total_price,
+    currency: option.currency || "USD",
+    segment_count: parts.length,
+    nights: Number(option.nights),
+  };
+}
+
+
+// DISPLAY A STAY SEGMENT
+function stayPartRow(part, number) {
+  const row = element("div", "", "part");
+  const detail = element("div");
+
+  detail.append(
+    element(
+      "strong",
+      `${part.room_type}, ${part.hotel}`
+    ),
+
+    element(
+      "p",
+      `${formatDate(part.check_in)} → ${formatDate(part.check_out)} · ${part.nights} nights`,
+      "muted"
+    ),
+
+    element(
+      "p",
+      `Segment price: ${formatPrice(
+        part.price,
+        chosen?.currency || search?.currency || "USD"
+      )}`,
+      "muted"
+    )
+  );
+
+  row.append(
+    element("span", String(number), "dot"),
+    detail
+  );
+
+  return row;
 }
 
 
@@ -123,7 +190,8 @@ function roomImage(part) {
 
   image.className = "room-image";
 
-  image.src = ROOM_IMAGES[part.room_type] ||
+  image.src =
+    ROOM_IMAGES[part.room_type] ||
     "./images/rooms/room-placeholder.jpg";
 
   image.alt = `${part.room_type} at ${part.hotel}`;
@@ -131,9 +199,11 @@ function roomImage(part) {
 
   image.onerror = () => {
     image.remove();
+
     wrapper.classList.add("image-not-added");
+
     wrapper.textContent =
-      `Add photograph: ${part.room_type}`;
+      `Photograph unavailable: ${part.room_type}`;
   };
 
   wrapper.append(image);
@@ -142,13 +212,13 @@ function roomImage(part) {
 }
 
 
-// CHOOSE OPTION
+// AUTOMATICALLY SELECT THE BEST STAY
 function choose(option) {
   chosen = option;
 
   byId("summary").replaceChildren(
     ...option.parts.map((part, index) =>
-      partRow(part, index + 1)
+      stayPartRow(part, index + 1)
     )
   );
 
@@ -161,70 +231,57 @@ function choose(option) {
   byId("request-error").textContent = "";
 
   requestForm.hidden = false;
-  requestForm.scrollIntoView({ behavior: "smooth" });
 }
 
 
-// OPTION CARD
+// DISPLAY ONE COMBINED STAY
 function optionCard(option) {
   const card = element("article", "", "card");
 
   card.append(
-    element("span", headings[option.kind], "tag")
+    element(
+      "span",
+      headings[option.kind] || "Your combined stay",
+      "tag"
+    )
   );
 
   option.parts.forEach((part, index) => {
     card.append(roomImage(part));
-    card.append(partRow(part, index + 1));
+    card.append(stayPartRow(part, index + 1));
   });
 
-  const total = element("div", "", "total");
-
-  const button = element("button", "Choose");
-  button.type = "button";
-
-  button.addEventListener("click", () => {
-    choose(option);
-  });
-
-  total.append(
-    element("strong", `USD ${option.total_usd}`),
-    button
+  card.append(
+    element(
+      "p",
+      `Total estimated price: ${formatPrice(
+        option.total_price,
+        option.currency
+      )}`,
+      "total"
+    )
   );
 
-  card.append(total);
+  card.append(
+    element(
+      "p",
+      "Availability and final pricing will be verified again when you submit your request.",
+      "muted"
+    )
+  );
 
   return card;
 }
 
 
-// HOTEL SELECTION
-byId("hotel").addEventListener("change", async () => {
+// RUN LIVE SEARCH
+async function runSearch() {
   reset();
 
   const hotelId = byId("hotel").value;
-
-  if (!hotelId) return;
-
-  try {
-    await loadRoomTypes(hotelId);
-    message.textContent = "";
-
-  } catch (error) {
-    message.textContent = error.message;
-    message.className = "error";
-  }
-});
-
-
-// SEARCH AVAILABILITY
-// Availability and prices remain simulated.
-searchForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  reset();
-
-  const hotelId = byId("hotel").value;
+  const checkIn = byId("check-in").value;
+  const checkOut = byId("check-out").value;
+  const guests = Number(byId("guests").value);
 
   if (!hotelId) {
     message.textContent = "Please select a hotel.";
@@ -232,61 +289,162 @@ searchForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  if (!checkIn || !checkOut || checkOut <= checkIn) {
+    message.textContent =
+      "Please select valid check-in and check-out dates.";
+
+    message.className = "error";
+    return;
+  }
+
+  if (!Number.isInteger(guests) || guests < 1 || guests > 20) {
+    message.textContent = "Please enter a valid number of guests.";
+    message.className = "error";
+    return;
+  }
+
   search = {
     hotel_id: Number(hotelId),
-    check_in: byId("check-in").value,
-    check_out: byId("check-out").value,
-    guests: Number(byId("guests").value),
+    check_in: checkIn,
+    check_out: checkOut,
+    guests,
+    adults: guests,
+    children: 0,
+    currency: "USD",
   };
 
   try {
-    await loadRoomTypes(hotelId);
+    message.textContent =
+      "Searching live hotel availability...";
 
-    const alternativeHotel = hotels.find(
-      (hotel) => Number(hotel.id) !== Number(hotelId)
+    message.className = "muted";
+
+    const params = new URLSearchParams({
+      hotel_id: String(search.hotel_id),
+      check_in: search.check_in,
+      check_out: search.check_out,
+      adults: String(search.adults),
+      children: "0",
+      max_segments: "2",
+      max_options: "100",
+    });
+
+    const data = await api(
+      `/search-stays?${params.toString()}`
     );
 
-    if (alternativeHotel) {
-      await loadRoomTypes(alternativeHotel.id);
+    if (!Array.isArray(data.options)) {
+      throw new Error(
+        "The availability server returned an invalid search result."
+      );
     }
 
-    const options = searchStay(
-      search,
-      hotels,
-      roomTypesByHotel
+    if (data.options.length === 0) {
+      message.textContent =
+        "No complete stay could be created for the selected dates.";
+
+      message.className = "muted";
+      return;
+    }
+
+    // Convert API results into frontend objects.
+    const options = data.options.map(normalizeOption);
+
+    // Backend ranking determines the preferred result:
+    // 1. One room for the entire stay.
+    // 2. Multiple rooms in the same hotel.
+    // 3. Multiple hotels.
+    // 4. Lowest price within the ranking.
+
+    const bestStay = options[0];
+
+    search.currency = bestStay.currency;
+
+    // Automatically select the best complete itinerary.
+    choose(bestStay);
+
+    // Display ONLY that itinerary.
+    results.replaceChildren(
+      optionCard(bestStay)
     );
 
     message.textContent =
-      "Demo availability results. These are simulated, not live hotel inventory.";
+      "Your complete combined stay is ready. " +
+      "Availability and pricing will be verified again when you submit your request.";
 
-    results.replaceChildren(
-      ...options.map(optionCard)
-    );
+    message.className = "muted";
 
   } catch (error) {
     message.textContent = error.message;
     message.className = "error";
   }
+}
+
+
+// HOTEL SELECTION
+byId("hotel").addEventListener("change", () => {
+  reset();
 });
 
 
-// SAVE GUEST REQUEST TO SUPABASE
+// MAIN SEARCH
+searchForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  await runSearch();
+});
+
+
+// SUBMIT GUEST REQUEST
 requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const button = requestForm.querySelector("button");
+  const button = requestForm.querySelector(
+    'button[type="submit"]'
+  );
+
   button.disabled = true;
 
   try {
     if (!chosen) {
-      throw new Error("Please select a stay first.");
+      throw new Error(
+        "Please search for a stay before submitting your request."
+      );
+    }
+
+    if (
+      chosen.parts.length > 1 &&
+      !byId("move").checked
+    ) {
+      throw new Error(
+        "Please accept changing room or hotel during your stay."
+      );
     }
 
     const requestData = {
-      search,
-      parts: chosen.parts,
-      guest_name: byId("name").value.trim(),
-      guest_email: byId("email").value.trim(),
+      search: {
+        hotel_id: search.hotel_id,
+        check_in: search.check_in,
+        check_out: search.check_out,
+        guests: search.guests,
+        adults: search.adults,
+        children: search.children,
+      },
+
+      parts: chosen.parts.map((part) => ({
+        hotel_id: part.hotel_id,
+        room_type_id: part.room_type_id,
+        hotel: part.hotel,
+        room_type: part.room_type,
+        check_in: part.check_in,
+        check_out: part.check_out,
+        nights: part.nights,
+      })),
+
+    guest_first_name: byId("first-name").value.trim(),
+guest_last_name: byId("last-name").value.trim(),
+guest_email: byId("email").value.trim(),
+guest_phone: byId("phone").value.trim(),
     };
 
     const response = await api(
@@ -296,17 +454,21 @@ requestForm.addEventListener("submit", async (event) => {
 
     const reference = response.request.reference;
     const total = response.estimated_total;
+    const currency = response.currency || chosen.currency;
 
     reset();
     requestForm.reset();
 
     message.textContent =
       `${response.message} Reference: ${reference}. ` +
-      `Estimated total: USD ${total}. ` +
+      `Estimated total: ${formatPrice(total, currency)}. ` +
       "Your request is pending. No hotel booking has been confirmed.";
 
     message.className = "card";
-    message.scrollIntoView({ behavior: "smooth" });
+
+    message.scrollIntoView({
+      behavior: "smooth",
+    });
 
   } catch (error) {
     byId("request-error").textContent = error.message;
@@ -317,21 +479,10 @@ requestForm.addEventListener("submit", async (event) => {
 });
 
 
-// EXAMPLE SEARCH BUTTONS
-document.querySelectorAll("[data-hotel]").forEach((button) => {
-  button.addEventListener("click", () => {
-    byId("hotel").value = button.dataset.hotel;
-    byId("check-in").value = button.dataset.in;
-    byId("check-out").value = button.dataset.out;
-    byId("guests").value = 2;
-
-    searchForm.requestSubmit();
-  });
-});
-
-
 // RESET RESULTS WHEN SEARCH INPUT CHANGES
-searchForm.addEventListener("input", reset);
+searchForm.addEventListener("input", () => {
+  reset();
+});
 
 
 // INITIALIZE
