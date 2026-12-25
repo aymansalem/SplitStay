@@ -1,9 +1,8 @@
 import secrets
 from datetime import datetime, time, timedelta, timezone
 
-from app.config.database import InMemoryInventory
 from app.schemas.stays import BookingRequest, BookingRequestIn, Decision
-from app.services.availability_engine import stay_nights
+from app.services.availability_engine import PartialBookingError, StayInventory, stay_nights
 from app.services.combination_engine import find_stays
 from app.services.outbox import HOTEL_ADDRESS, Outbox, describe_stay
 
@@ -40,10 +39,10 @@ class RequestBook:
         return list(reversed(self._requests.values()))
 
     def create(
-        self, incoming: BookingRequestIn, inventory: InMemoryInventory, outbox: Outbox
+        self, incoming: BookingRequestIn, inventory: StayInventory, outbox: Outbox
     ) -> BookingRequest:
         option = next(
-            (o for o in find_stays(incoming.search, inventory) if o.parts == incoming.parts), None
+            (o for o in find_stays(incoming.search, inventory.for_search(incoming.search)) if o.parts == incoming.parts), None
         )
         if option is None:
             raise RequestError(409, "That option is no longer available. Please search again.")
@@ -54,6 +53,7 @@ class RequestBook:
             reference=f"SS-{secrets.token_hex(3).upper()}",
             status="pending",
             guest_name=incoming.guest_name,
+            guest_phone=incoming.guest_phone,
             guest_email=incoming.guest_email,
             guests=incoming.search.guests,
             option=option,
@@ -63,7 +63,7 @@ class RequestBook:
         outbox.save(
             HOTEL_ADDRESS,
             f"New split-stay request {request.reference}",
-            f"Guest: {request.guest_name} <{request.guest_email}>\n\n{describe_stay(request)}\n\n"
+            f"Guest: {request.guest_name} <{request.guest_email}>, {request.guest_phone}\n\n{describe_stay(request)}\n\n"
             f"Please answer by {request.reply_by:%d %b %H:%M} Zanzibar time on the staff page.",
         )
         outbox.save(
@@ -72,10 +72,12 @@ class RequestBook:
             f"Dear {request.guest_name},\n\nThis is not yet a confirmed booking. You will get an "
             f"answer by {request.reply_by:%d %b %H:%M} Zanzibar time.\n\n{describe_stay(request)}",
         )
+        if inventory.creates_bookings:
+            return self.decide(request.reference, Decision(decision="accept"), inventory, outbox)
         return request
 
     def decide(
-        self, reference: str, decision: Decision, inventory: InMemoryInventory, outbox: Outbox
+        self, reference: str, decision: Decision, inventory: StayInventory, outbox: Outbox
     ) -> BookingRequest:
         request = self._requests.get(reference)
         if request is None:
@@ -90,7 +92,18 @@ class RequestBook:
             ]
             if not inventory.hold(stays):
                 raise RequestError(409, "A room has been taken. Decline this request.")
+            try:
+                created = inventory.create_bookings(request)
+            except PartialBookingError as error:
+                request.status = "attention"
+                request.note = (
+                    f"{error} Already created: {'; '.join(error.created)}. "
+                    f"Cancel those in {inventory.source_name} and contact the guest."
+                )
+                return request
             request.status = "accepted"
+            if created:
+                request.note = f"Created in {inventory.source_name}: {'; '.join(created)}."
             news = "Your stay is available. TEST MODE: your payment link would appear here."
         else:
             request.status = "declined"
