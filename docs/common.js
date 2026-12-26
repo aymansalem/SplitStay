@@ -1,6 +1,6 @@
-﻿// SplitStay API configuration
+// SplitStay API configuration
 
-export const API_BASE_URL = "https://splitstay-production.up.railway.app";
+export const API_BASE_URL = "https://86e7-102-188-218-66.ngrok-free.app";
 
 export function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -36,7 +36,7 @@ export function partRow(part, number) {
     element("strong", `${part.room_type}, ${part.hotel}`),
     element(
       "p",
-      `${formatDate(part.check_in)} â†’ ${formatDate(part.check_out)} Â· ${part.nights} nights Â· USD ${part.price_usd}`,
+      `${formatDate(part.check_in)} → ${formatDate(part.check_out)} · ${part.nights} nights · USD ${part.price_usd}`,
       "muted",
     ),
   );

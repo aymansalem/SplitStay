@@ -6,3 +6,20 @@ __pycache__/
 .idea/
 .vscode/
 outbox/
+*.bak
+*.bak*
+*.zip
+cookies.txt
+*.db
+.venv/
+@'
+*.bak
+*.bak*
+*.zip
+*.xml
+cookies.txt
+*.db
+.venv/
+qlo_probe3_output.txt
+search.json
+'@ | Add-Content -Path .gitignore
